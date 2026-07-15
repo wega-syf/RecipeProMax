@@ -20,17 +20,23 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
 
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-    });
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
 
-    if (res.ok) {
-      router.push("/");
-      router.refresh();
-    } else {
+      if (res.ok) {
+        router.push("/");
+        router.refresh();
+        return;
+      }
+
       setError(t("invalidPassword"));
+    } catch {
+      setError("Unable to sign in. Check the server connection and try again.");
+    } finally {
       setLoading(false);
     }
   }

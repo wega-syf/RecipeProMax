@@ -55,6 +55,11 @@ docker compose ps
 
 App will be at `http://VM_IP:3000`.
 
+> **HTTP-only LAN deployment:** the app's login cookie is secure by default and
+> browsers only accept secure cookies over HTTPS. If you access the app directly
+> at `http://VM_IP:3000`, add `SESSION_COOKIE_SECURE=false` to `.env` before
+> starting the container. Keep the default for a domain served through HTTPS.
+
 ---
 
 ## Method 2: Transfer via SCP (No Git repo needed)
@@ -311,4 +316,46 @@ If `docker compose up` fails because port 3000 is taken, either stop the conflic
 ports:
   - "3001:3000"  # access via http://VM_IP:3001
 ```
+
+### Login returns to the sign-in page or stays on “Signing in”
+
+When the app is opened directly with `http://VM_IP:3000`, the browser will not
+store a cookie marked `Secure`. Add the following line to `/opt/recipepromax/.env`
+(or `~/recipepromax/.env` if that is where you deployed it), then recreate the
+container:
+```bash
+echo 'SESSION_COOKIE_SECURE=false' >> .env
+docker compose up -d --force-recreate
+```
+
+This setting is appropriate only for a trusted private LAN over plain HTTP. If
+you configure the Nginx + HTTPS setup above, remove the line or set it to `true`.
+
+Also confirm that Docker received the expected variables without printing their
+secret values:
+```bash
+docker compose exec recipepromax sh -c 'test -n "$APP_PASSWORD" && echo APP_PASSWORD=set || echo APP_PASSWORD=missing; test -n "$SESSION_SECRET" && echo SESSION_SECRET=set || echo SESSION_SECRET=missing'
+```
+
+If the button remains on **“Signing in...”**, the browser is waiting for the
+login API response rather than rejecting the password. Test that endpoint from
+inside the container, using the configured password without displaying it:
+```bash
+docker compose exec recipepromax sh -c 'wget -S -O /dev/null --post-data="{\"password\":\"$APP_PASSWORD\"}" --header="Content-Type: application/json" http://127.0.0.1:3000/api/auth/login'
+```
+
+It should return `HTTP/1.1 200 OK` and a `Set-Cookie` response header. If it
+does not, capture the application error immediately after one browser login
+attempt:
+```bash
+docker compose logs --tail=100 recipepromax
+```
+
+After changing `SESSION_COOKIE_SECURE`, confirm that Compose passed the value
+to the container and clear the existing site cookies (or use a private window)
+before signing in again:
+```bash
+docker compose exec recipepromax sh -c 'echo "SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-unset}"'
+```
+
 
