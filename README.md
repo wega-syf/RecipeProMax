@@ -1,20 +1,25 @@
 # RecipeProMax
 
-A self-hosted recipe library with AI-powered recipe scraping, generation, search, and a gacha randomizer. Built with Next.js, TypeScript, Tailwind CSS, shadcn/ui, SQLite (better-sqlite3), and OpenRouter for AI.
+Your kitchen, beautifully organized — a self-hosted recipe library that turns scattered bookmarks, scribbled notes, and half-remembered dishes into one stunning, searchable collection you’ll actually want to cook from.
 
-## Features
+RecipeProMax is built for home cooks who love food but hate the chaos of managing recipes across a dozen apps and browser tabs. It pairs a clean, card-based interface with smart AI helpers that can pull recipes straight from the web, dream up brand-new dishes on demand, and suggest ideas the moment you describe what you’re craving. Everything lives on your own server, behind a single password, with images stored locally so nothing ever goes missing when a blog disappears.
 
-- **CRUD recipes** — create, read, update, delete recipes with a clean card-based grid UI
-- **AI Scrape** — paste a recipe URL and the AI extracts a structured recipe (title, ingredients, steps, image, etc.)
-- **AI Generate** — let the AI invent a complete original recipe from scratch, with an optional prompt
-- **AI Search** — describe what you're craving and get AI-suggested recipe ideas
-- **Gacha randomizer** — can't decide what to cook? Roll the gacha for a random recipe with a slot-machine animation
-- **Favorites** — heart any recipe and filter by favorites
-- **Tags** — freely editable tags on every recipe; filter by one or many
-- **Country & Inspired** — every recipe has a country of origin; mark dishes as "inspired by" a cuisine without being traditional
-- **Indonesian ingredient alternatives** — each ingredient can list local Indonesian substitutes
-- **Local image storage** — images are downloaded and stored locally (no broken links when sites go down)
-- **Single-password auth** — protect your library with one shared password
+## Feature Highlights
+
+1. **Build a recipe library that feels like yours**
+   Create, edit, and organize recipes in a polished card grid that makes browsing feel like flipping through a beautifully designed cookbook. Every recipe gets its own rich detail page with ingredients, steps, images, and metadata, so the experience of revisiting an old favorite is just as enjoyable as discovering a new one. Whether you’re adding a family heirloom recipe passed down through generations or just tonight’s quick dinner idea, your collection stays tidy, visual, and a genuine pleasure to navigate — no more digging through endless notes apps or lost browser tabs.
+
+2. **Import recipes from the web in seconds**
+   Found a recipe on a blog that’s buried under pop-ups, life stories, and autoplaying videos? Just paste the URL and let AI do the heavy lifting. RecipeProMax reads the page, extracts the title, ingredients, step-by-step instructions, and hero image, and hands you back a clean, structured recipe ready to save to your library. No more copy-pasting between tabs, no more losing track of where you saw that perfect pasta, and no more wrestling with messy formatting — the entire web becomes your personal recipe box, ready to be organized and revisited whenever hunger strikes.
+
+3. **Generate original recipes with AI**
+   When you want something new but don’t know where to start, ask the AI to invent a recipe from scratch. Give it a prompt — “a cozy one-pot mushroom risotto for a rainy night” or “a spicy noodle dish using what’s left in my fridge” — and it’ll craft a complete recipe with ingredients, measurements, and method. It’s like having a creative sous-chef on call around the clock, ready to remix classics, invent weeknight dinners, accommodate dietary preferences, or help you cook through what you already have on hand instead of ordering takeout again.
+
+4. **Discover your next meal with AI search and the gacha randomizer**
+   Can’t decide what to cook? Describe what you’re craving in plain words — “something warm and comforting” or “a light summer dinner” — and let AI suggest recipe ideas that match your mood, or pull the lever on the gacha randomizer for a playful slot-machine spin that lands on a surprise pick from your library. It turns the nightly “what’s for dinner?” question into something genuinely fun, and you might just rediscover a forgotten favorite buried in your collection, or stumble onto the perfect dish for the moment when you’d otherwise default to the same three meals on rotation.
+
+5. **Keep everything organized, personal, and private**
+   Heart the recipes you love and filter your library to show only your favorites, so your most-loved dishes are always one tap away. Add free-form tags to group dishes by mood, season, ingredient, or occasion, and mark each recipe with its country of origin or flag it as “inspired by” a cuisine when it’s a creative twist rather than the traditional dish. Every ingredient can even list local Indonesian substitutes, so cooking stays practical no matter where you shop or what’s in stock. Images are downloaded and stored locally — no broken links when sites go down — and the whole library sits behind a single shared password, keeping your collection truly yours and yours alone.
 
 ## Quick Start (Docker)
 
