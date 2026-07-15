@@ -267,3 +267,48 @@ Make sure port 3000 (or 80/443 if using Nginx) is open:
 ```bash
 sudo ufw allow 3000/tcp  # or 80,443 for nginx
 ```
+
+---
+
+## Troubleshooting
+
+### `npm ci` fails with `Could not find any Python installation to use`
+
+This is the most common build error on a fresh Proxmox VM. It happens during `docker compose up -d --build` at the `[builder 4/6] RUN npm ci` step.
+
+**Root cause:** `better-sqlite3` is a native Node module. On Alpine Linux with Node 20.20.2, no prebuilt binary is available, so it falls back to compiling from source via `node-gyp`. `node-gyp` requires `python3`, `make`, and `g++`. If those build tools are missing from the Docker builder stage, the install fails.
+
+**Important:** You do **not** need to install Python on the Proxmox host. The build tools must live inside the Docker image. The `Dockerfile` already installs them in the builder stage with:
+```dockerfile
+RUN apk add --no-cache python3 make g++
+```
+
+If you still see this error, make sure your `Dockerfile`'s builder stage contains that line **before** `RUN npm ci`. Then rebuild with no cache:
+```bash
+docker compose build --no-cache
+docker compose up -d
+```
+
+### Build runs out of memory (OOM) on a small VM
+
+The Next.js build can be memory-hungry. If the build is killed with exit code 137 or you see `Killed` in the logs, either:
+- Increase the VM RAM to at least 2GB (recommended), or
+- Use **Method 3** (build the image on your Windows machine and transfer it), so the VM doesn't have to build at all.
+
+### `better-sqlite3` native module errors at runtime
+
+If the container starts but the app crashes with errors like `Could not locate the bindings file` or `Module did not self-register`, the native binary was likely built for a different architecture. Rebuild cleanly:
+```bash
+docker compose down
+docker compose build --no-cache
+docker compose up -d
+```
+
+### Port 3000 already in use
+
+If `docker compose up` fails because port 3000 is taken, either stop the conflicting service or remap the port in `docker-compose.yml`:
+```yaml
+ports:
+  - "3001:3000"  # access via http://VM_IP:3001
+```
+
