@@ -1,0 +1,269 @@
+# Deploying RecipeProMax to a Proxmox VM
+
+This guide covers 3 methods to get RecipeProMax running on your Proxmox VM.
+
+---
+
+## Prerequisites on your Proxmox VM
+
+1. **A VM or LXC container** running **Ubuntu 22.04+** or **Debian 12+**
+2. **Docker + Docker Compose** installed on the VM
+3. **SSH access** to the VM
+
+### Install Docker on the VM (if not already installed)
+```bash
+# SSH into your Proxmox VM
+ssh user@VM_IP
+
+# Install Docker
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER
+# Log out and back in for group change to take effect
+exit
+ssh user@VM_IP
+
+# Verify
+docker --version
+docker compose version
+```
+
+---
+
+## Method 1: Git Clone (Simplest — if you push to a Git repo)
+
+If you push the project to GitHub/GitLab:
+
+```bash
+# On your Proxmox VM
+sudo mkdir -p /opt/recipepromax
+sudo chown $USER:$USER /opt/recipepromax
+cd /opt/recipepromax
+
+# Clone your repo
+git clone https://github.com/YOUR_USERNAME/RecipeProMax.git .
+
+# Create .env from template
+cp .env.example .env
+nano .env  # ← EDIT: set OPENROUTER_API_KEY, APP_PASSWORD, SESSION_SECRET
+
+# Build and run
+docker compose up -d --build
+
+# Check it's running
+docker compose ps
+```
+
+App will be at `http://VM_IP:3000`.
+
+---
+
+## Method 2: Transfer via SCP (No Git repo needed)
+
+### Step 1: On your Windows machine — package the project
+```powershell
+# In PowerShell, from the project root:
+# Create a tarball excluding node_modules, .next, and data
+tar -czf recipepromax.tar.gz --exclude=node_modules --exclude=.next --exclude=data --exclude=.git .
+```
+
+### Step 2: Copy to the VM
+```powershell
+# SCP the tarball to your VM
+scp recipepromax.tar.gz user@VM_IP:/tmp/
+```
+
+### Step 3: On the VM — extract and deploy
+```bash
+# SSH into the VM
+ssh user@VM_IP
+
+# Create directory and extract
+sudo mkdir -p /opt/recipepromax
+sudo chown $USER:$USER /opt/recipepromax
+cd /opt/recipepromax
+tar xzf /tmp/recipepromax.tar.gz
+
+# Create .env
+cp .env.example .env
+nano .env  # ← EDIT: set your secrets
+
+# Build and run
+docker compose up -d --build
+
+# Verify
+docker compose ps
+curl http://localhost:3000/api/health
+```
+
+---
+
+## Method 3: Build Image Locally, Save & Transfer (No build on VM)
+
+Use this if your VM is low on RAM and you want to build on your Windows machine.
+
+### Step 1: Start Docker Desktop on Windows
+```powershell
+# Make sure Docker Desktop is running, then:
+cd "C:\Users\wegas\Documents\Home server\RecipeProMax"
+
+# Build the image
+docker build -t recipepromax:latest .
+
+# Save as a tar file (~200-500MB)
+docker save recipepromax:latest -o recipepromax-image.tar
+```
+
+### Step 2: Transfer both the image and compose file to the VM
+```powershell
+scp recipepromax-image.tar user@VM_IP:/tmp/
+scp docker-compose.yml user@VM_IP:/tmp/
+scp .env.example user@VM_IP:/tmp/
+```
+
+### Step 3: On the VM — load and run
+```bash
+ssh user@VM_IP
+
+# Load the Docker image
+docker load -i /tmp/recipepromax-image.tar
+
+# Set up directory
+sudo mkdir -p /opt/recipepromax
+sudo chown $USER:$USER /opt/recipepromax
+cd /opt/recipepromax
+
+# Copy files
+cp /tmp/docker-compose.yml .
+cp /tmp/.env.example .env
+nano .env  # ← EDIT: set your secrets
+
+# The compose file uses `build: .` — change it to use the pre-built image:
+# Edit docker-compose.yml and replace `build: .` with `image: recipepromax:latest`
+sed -i 's/build: \./image: recipepromax:latest/' docker-compose.yml
+
+# Run
+docker compose up -d
+
+# Verify
+docker compose ps
+curl http://localhost:3000/api/health
+```
+
+---
+
+## Post-Deployment
+
+### Check logs
+```bash
+cd /opt/recipepromax
+docker compose logs -f
+```
+
+### Restart
+```bash
+docker compose restart
+```
+
+### Update (after code changes)
+```bash
+# If using Method 1 (Git):
+cd /opt/recipepromax
+git pull
+docker compose up -d --build
+
+# If using Method 2 (SCP):
+# Re-transfer the tarball, then:
+cd /opt/recipepromax
+tar xzf /tmp/recipepromax.tar.gz
+docker compose up -d --build
+```
+
+### Backup data
+```bash
+# Backup the volume (DB + images)
+docker run --rm \
+  -v recipepromax-data:/data \
+  -v $(pwd):/backup \
+  alpine tar czf /backup/recipepromax-backup-$(date +%Y%m%d).tar.gz -C /data .
+```
+
+### Restore data
+```bash
+docker compose down
+docker run --rm \
+  -v recipepromax-data:/data \
+  -v $(pwd):/backup \
+  alpine tar xzf /backup/recipepromax-backup-YYYYMMDD.tar.gz -C /data
+docker compose up -d
+```
+
+---
+
+## Optional: Reverse Proxy with Nginx + SSL
+
+If you want to access it via a domain name with HTTPS:
+
+```bash
+# Install nginx on the VM
+sudo apt install -y nginx certbot python3-certbot-nginx
+
+# Create nginx config
+sudo nano /etc/nginx/sites-available/recipepromax
+```
+
+Paste this (replace `recipes.yourdomain.com`):
+```nginx
+server {
+    listen 80;
+    server_name recipes.yourdomain.com;
+
+    client_max_body_size 15M;  # Allow image uploads
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+```bash
+sudo ln -s /etc/nginx/sites-available/recipepromax /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl reload nginx
+
+# Get SSL certificate
+sudo certbot --nginx -d recipes.yourdomain.com
+```
+
+Then update your `.env`:
+```bash
+# Set PUBLIC_BASE_URL to your domain
+echo "PUBLIC_BASE_URL=https://recipes.yourdomain.com" >> /opt/recipepromax/.env
+docker compose restart
+```
+
+---
+
+## Proxmox-Specific Tips
+
+### Create a VM in Proxmox
+1. Proxmox Web UI → "Create VM"
+2. Use Ubuntu 22.04 Server or Debian 12 cloud image
+3. Minimum specs: 1 vCPU, 1GB RAM, 10GB disk (2GB RAM recommended for Docker builds)
+4. After creation, note the VM's IP address
+
+### Or use an LXC container (lighter weight)
+1. Proxmox Web UI → "Create CT"
+2. Use Debian 12 template
+3. In "Features", enable "Nesting" (required for Docker)
+4. Minimum specs: 1 core, 512MB RAM, 8GB disk
+5. Install Docker inside the LXC as shown above
+
+### Firewall
+Make sure port 3000 (or 80/443 if using Nginx) is open:
+```bash
+sudo ufw allow 3000/tcp  # or 80,443 for nginx
+```
